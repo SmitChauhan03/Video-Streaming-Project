@@ -1,5 +1,5 @@
 import mongoose, {Schema} from "mongoose";
-import mongooseAggregatePaginate  from "mongoose-paginate-v2"
+import mongooseAggregatePaginate from "mongoose-aggregate-paginate-v2"
 
 
 const videoSchema = new Schema({
@@ -13,13 +13,15 @@ const videoSchema = new Schema({
     },
     title: {
             type: String, 
-            required: true
+            required: true,
+            trim: true,
         },
-        description: {
+    description: {
             type: String, 
-            required: true
+            required: true,
+            trim: true
         },
-        duration: {
+    duration: {
             type: Number, //cloudinary 
             required: true
         },
@@ -29,11 +31,12 @@ const videoSchema = new Schema({
         },
         isPublished: {
             type: Boolean,
-            default: true
+            default: false
         },
         owner: {
             type: Schema.Types.ObjectId,
-            ref: "User"
+            ref: "User",
+            required: true
         }
 }, {timestamps: true})
 

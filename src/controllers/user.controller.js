@@ -38,7 +38,7 @@ const registerUser = asyncHandler( async (req, res) => {
     // }
     if(
         [fullName, email, username, password].some((field)=>
-        field?.trim() === "")
+        !field?.trim())
     ){
         throw new ApiError(400, "all fields are required..")
     }
@@ -116,7 +116,7 @@ const loginUser  = asyncHandler( async (req, res) => {
     const {email, username, password} = req.body
 
     // username  or email 
-    if(!(username && email)){
+    if(!(username || email)){
         throw new ApiError(400, "username or email is required !!")
     }
     
@@ -284,7 +284,7 @@ const updateAccountDetails = asyncHandler( async (req, res)=> {
         throw new ApiError(400, "All fields are required !!")
     }
 
-    const user = User.findByIdAndUpdate(
+    const user = await User.findByIdAndUpdate(
         req.user?._id,
         {
             $set: {
@@ -391,7 +391,7 @@ const getUserChannelProfile  = asyncHandler( async (req, res) => {
             $lookup: { // subscribed kitne kiye hai
                 from: "subscriptions", 
                 localField: "_id",
-                foreignField: " subscriber", 
+                foreignField: "subscriber", 
                 as: "subscribedTo" // kisko subscribe kr rakha hai
             } 
         },
@@ -460,13 +460,15 @@ const getWatchHistory = asyncHandler( async (req, res) => {
                             localField: "owner",
                             foreignField: "_id",
                             as: "owner",
-                            pipeline: {
+                            pipeline: [
+                                {
                                     $project: {
                                         fullName: 1,
                                         username: 1,
                                         avatar: 1
                                     }
-                            }
+                                }
+                                ]
                         }
                     },
                     {
