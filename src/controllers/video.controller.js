@@ -2,6 +2,8 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import {Video} from "../models/video.model.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import mongoose from "mongoose";
+import { deleteFromCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js";
 
 
 const getAllVideos = asyncHandler (async (req, res) => {
@@ -116,6 +118,164 @@ const getAllVideos = asyncHandler (async (req, res) => {
 
 })
 
-export {
-    getAllVideos
+const getVideoById = asyncHandler(async (req, res) => {
+
+    const {videoId} = req.params;
+
+    if(!mongoose.Types.ObjectId.isValid(videoId)){
+        throw new ApiError(400, "Invalid Video ID.");
+    }
+
+    const video = await Video.findOneAndUpdate(
+        {
+            _id: videoId,
+            isPublished: true
+        },
+        {
+        $inc : {
+            views: 1
+        }
+        },
+        {
+            new: true
+        }
+    ).populate("owner", "fullName usernmae avatar");
+
+    if(!video){
+        throw new ApiError(404, "Video doesn't found.")
+    }
+
+    return res
+    .status(200)
+    .json(
+        new ApiResponse(200,
+            video,
+            "Video found Succefully."
+        )
+    )
+
+})
+
+const publishVideo = asyncHandler( async (req, res)=> {
+    const {title, description } = req.body;
+
+    if(
+        [title, description].some((field) => !field?.trim())
+    ){
+        throw new ApiError(400, "Title and Description are required.")
+    }
+
+    const videoLocalPath = req.files?.videoFile?.[0]?.path;
+    const thumbnailLocalPath = req.files?.thumbnail?.[0]?.path;
+    
+    if(!videoLocalPath){
+        throw new ApiError(400, "Video is required !")
+    }
+
+    if(!thumbnailLocalPath){
+        throw new ApiError(400, "Thumbnail is required !")
+    }
+
+    let video;
+    let thumbnail;
+
+    try {
+    //upload videos thumbanail to cloudinary
+    video = await uploadOnCloudinary(videoLocalPath);
+    thumbnail = await uploadOnCloudinary(thumbnailLocalPath);
+
+    if( !video?.secure_url || !video?.public_id || !Number.isFinite(video?.duration) ||
+    video.duration <= 0)
+    {
+        throw new ApiError(500, "Invalid video upload response from Cloudinary.")
+    }
+
+    if (
+    !thumbnail?.secure_url ||
+    !thumbnail?.public_id
+    ) {
+    throw new ApiError(500, "Invalid thumbnail upload response from Cloudinary.");
+    }
 }
+    catch(error){
+    // deletion if errors occurs 
+    // for video
+    if(video?.public_id){
+        try {
+            await deleteFromCloudinary(video?.public_id, "video");
+        }catch (cleanupError) {
+        console.error("Video cleanup failed:", cleanupError.message);
+    }
+    }
+
+    // for thumbnail
+    if(thumbnail?.public_id){
+        try {
+        await deleteFromCloudinary(thumbnail?.public_id, "image"); 
+    }catch (cleanupError) {
+         console.error("Thumbnail cleanup failed:", cleanupError.message);
+    }
+    }
+
+    throw error;
+    }
+
+    let createdVideo;
+    try {
+        createdVideo = await Video.create({
+        videoFile: video.secure_url,
+        thumbnail: thumbnail.secure_url,
+        videoPublicId: video.public_id,
+        thumbnailPublicId: thumbnail.public_id,
+        title: title.trim(),
+        description: description.trim(),
+        duration: video.duration,
+        owner: req.user._id
+        })
+    } catch (error) {
+        if(video?.public_id){
+        try {
+            await deleteFromCloudinary(video.public_id, "video");
+        }catch (cleanupError) {
+        console.error("Video cleanup failed:", cleanupError.message);
+    }
+    }
+
+    // for thumbnail
+    if(thumbnail?.public_id){
+        try {
+        await deleteFromCloudinary(thumbnail.public_id, "image"); 
+    }catch (cleanupError) {
+         console.error("Thumbnail cleanup failed:", cleanupError.message);
+    }
+    }
+
+    throw error;
+    }
+
+    return res
+    .status(201)
+    .json(
+        new ApiResponse(201,
+            createdVideo,
+            "Video Published Successfully."
+        )
+    )
+
+})
+
+export {
+    getAllVideos,
+    getVideoById,
+    publishVideo
+}
+
+    // const video = await uploadOnCloudinary(videoLocalPath)
+    // const thumbnail = await uploadOnCloudinary(thumbnailLocalPath)
+
+    // if(!video || !thumbnail){
+    //     throw new ApiError(500, "Failed to upload video or thumbnail.")
+    // }
+
+    // console.log(video)
+    // console.log(thumbnail)
