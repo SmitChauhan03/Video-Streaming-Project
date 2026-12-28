@@ -4,7 +4,6 @@ import { Video } from "../models/video.model.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import mongoose from "mongoose";
 import { deleteFromCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js";
-import { json } from "express";
 
 
 const getAllVideos = asyncHandler(async (req, res) => {
