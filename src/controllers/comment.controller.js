@@ -104,7 +104,7 @@ const getVideoComments = asyncHandler(async (req, res) => {
     const totalPages = Math.ceil(totalComments / limitN);
 
     const hasNextPage = pageN < totalPages;
-    const hasPreviousPage = pageN > 1;
+    const hasPreviousPage = pageN > 1 && totalPages > 0;
 
     return res
         .status(200)
